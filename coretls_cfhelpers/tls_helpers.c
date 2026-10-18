@@ -193,7 +193,7 @@ tls_helper_set_peer_pubkey(tls_handshake_t hdsk)
 
     require_noerr(err = SecTrustCreateWithCertificates(certChain, NULL, &trustRef), errOut);
 
-    require_action((pubkey = SecTrustCopyPublicKey(trustRef)), errOut, err=-9808); // errSSLBadCert
+    require_action((pubkey = SecTrustCopyKey(trustRef)), errOut, err=-9808); // errSSLBadCert
 
 	algId = SecKeyGetAlgorithmId(pubkey);
 

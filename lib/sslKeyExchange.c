@@ -1385,7 +1385,7 @@ static int
 SSLGenClientECDHKeyAndExchange(tls_handshake_t ctx)
 {
 	int             ortn;
-    SSLPubKey       ecdhePeerPubKey;
+    SSLPubKey       ecdhePeerPubKey = {0};
 
     assert(!ctx->isServer);
 
@@ -1609,7 +1609,7 @@ static int
 SSLDecodeECDHClientKeyExchange(tls_buffer keyExchange, tls_handshake_t ctx)
 {
     int err = errSSLSuccess;
-    SSLPubKey ecdhePeerPubKey;
+    SSLPubKey ecdhePeerPubKey = {0};
 
     assert(ctx->isServer);
     if (ctx->ecdhContext == NULL) {

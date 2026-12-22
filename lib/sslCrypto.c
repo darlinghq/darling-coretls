@@ -156,10 +156,9 @@ int sslDhKeyExchange(ccdh_full_ctx_t dhKey, const tls_buffer *dhPeerPublic, tls_
     require_noerr_action(rtn = SSLAllocBuffer(preMasterSecret, len), errOut, result = rtn);
     require_noerr(ccdh_compute_key(dhKey, pubKey, r), errOut);
 
-    ccn_write_uint(n, r, &preMasterSecret->length, preMasterSecret->data);
-    size_t out_size = ccn_write_uint_size(n, r);
-    if(out_size < preMasterSecret->length)
-        preMasterSecret->length=out_size;
+    // RFC 5246 8.1.2: leading zero bytes are not part of the premaster secret
+    preMasterSecret->length = ccn_write_uint_size(n, r);
+    ccn_write_uint(n, r, preMasterSecret->length, preMasterSecret->data);
 
     sslDebugLog("sslEcdhKeyExchange: exchanged key length=%ld, data=%p\n",
                 preMasterSecret->length, preMasterSecret->data);

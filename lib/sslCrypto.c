@@ -75,29 +75,43 @@ int sslEncodeDhParams(ccdh_gp_t         *params,		/* data mallocd and RETURNED -
                       const tls_buffer	*prime,			/* Wire format */
                       const tls_buffer	*generator)     /* Wire format */
 {
-    int ortn = errSSLAllocate;
-
+    int ortn = errSSLProtocol;
     cc_size n = ccn_nof_size(prime->length);
-    ccdh_gp_t gp;
+    ccdh_gp_t gp = NULL;
+    cc_unit *values = NULL;
+
+    /* The caller has freed the group of an earlier handshake: leave no pointer to it on failure. */
+    *params = NULL;
+
+    /* With no prime there is nothing to allocate or to check. */
+    if(n == 0)
+        return errSSLProtocol;
 
     gp = sslMalloc(ccdh_gp_size(ccn_sizeof_n(n)));
-    if(gp == NULL)
-        return errSSLAllocate;
+    values = sslMalloc(2 * ccn_sizeof_n(n));
+    require_action(gp != NULL && values != NULL, errOut, ortn = errSSLAllocate);
     bzero(gp, ccdh_gp_size(ccn_sizeof_n(n)));
 
-    CCDH_GP_N(gp) = n;
-    require_noerr(ortn=ccn_read_uint(n, CCDH_GP_PRIME(gp), prime->length, prime->data), errOut);
-    cczp_init(CCDH_GP_ZP(gp));
-    CCDH_GP_L(gp) = 0;
-    require_noerr(ortn=ccn_read_uint(n, CCDH_GP_G(gp),generator->length, generator->data), errOut);
+    require_noerr(ccn_read_uint(n, values, prime->length, prime->data), errOut);
+    /* A generator longer than the prime is out of range too. */
+    require_noerr(ccn_read_uint(n, values + n, generator->length, generator->data), errOut);
+
+    /*
+     * The group comes from the peer. This refuses values that cannot be one, such as an
+     * even modulus; the key generation must not be entered with them, as the modular
+     * reduction needs not end for a modulus it has not been prepared for. RFC 5246, 7.2.2:
+     * a field out of range is an illegal parameter, which is the alert for errSSLProtocol.
+     */
+    require_noerr(ccdh_init_gp(gp, n, values, values + n, 0), errOut);
 
     *params = gp;
-    return errSSLSuccess;
+    gp = NULL;
+    ortn = errSSLSuccess;
 
 errOut:
+    sslFree(values);
     sslFree(gp);
     return ortn;
-
 }
 
 int sslDhCreateKey(ccdh_const_gp_t gp, ccdh_full_ctx_t *dhKey)

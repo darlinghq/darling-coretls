@@ -700,7 +700,7 @@ int sslGetPubKeyFromBits(
 
     cc_unit mod[n];
     cc_unit exp[n];
-    ccrsa_pub_ctx_t pub;
+    ccrsa_pub_ctx_t pub = NULL;
 
     require_noerr(ccn_read_uint(n, mod, modulus->length, modulus->data), errOut);
     require_noerr(ccn_read_uint(n, exp, exponent->length, exponent->data), errOut);
@@ -709,7 +709,7 @@ int sslGetPubKeyFromBits(
     require((pub = sslMalloc(ccrsa_pub_ctx_size(ccn_sizeof_n(n)))), errOut);
 
     ccrsa_ctx_n(pub) = n;
-    ccrsa_init_pub(pub, mod, exp);
+    require_noerr(ccrsa_init_pub(pub, mod, exp), errOut);
 
     pubKey->isRSA = true;
     pubKey->rsa = pub;
@@ -717,6 +717,7 @@ int sslGetPubKeyFromBits(
 
 errOut:
     sslErrorLog("sslGetPubKeyFromBits: SecKeyCreateRSAPublicKey failed\n");
+    sslFree(pub);
     return errSSLCrypto;
 }
 
